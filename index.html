@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Portal - AI SMC & Scarface</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200">
+    <div id="root"></div>
+
+    <!-- React App Script -->
+    <script type="text/babel" data-type="module">
+        // Import React and ReactDOM from ESM
+        import React, { useState, useEffect } from 'https://esm.sh/react@18.2.0';
+        import { createRoot } from 'https://esm.sh/react-dom@18.2.0/client';
+        
+        // Import Firebase SDKs (Using v10.12.0 stable modular SDKs)
+        import { initializeApp, getApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { 
+          getAuth, 
+          signInWithEmailAndPassword, 
+          signOut, 
+          onAuthStateChanged, 
+          createUserWithEmailAndPassword 
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { 
+          getFirestore, 
+          collection, 
+          addDoc, 
+          query, 
+          onSnapshot, 
+          orderBy, 
+          serverTimestamp,
+          doc,
+          deleteDoc
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        
+        // Import Icons
+        import { Users, UserPlus, LogOut, Lock, CheckCircle, XCircle, Trash2, Mail, Key, Globe, ArrowRight } from 'https://esm.sh/lucide-react@0.292.0';
+
+        // --- CONFIGURATIONS ---
+
+        // 1. ADMIN PANEL CONFIG (For Login & Database)
+        const ADMIN_PANEL_CONFIG = {
+          apiKey: "AIzaSyBKoP3QzEgWQ1ofGWtI9IzBAghiJ18-0b8",
+          authDomain: "admin-panel-ai.firebaseapp.com",
+          projectId: "admin-panel-ai",
+          storageBucket: "admin-panel-ai.firebasestorage.app",
+          messagingSenderId: "160553191882",
+          appId: "1:160553191882:web:489349a30ded6c5f32e733",
+          measurementId: "G-E9H0JXN5ZX"
+        };
+
+        // 2. CLIENT SITE 1 (AI SMC Auto)
+        const SITE_1_CONFIG = {
+          name: "AI SMC Auto",
+          config: {
+            apiKey: "AIzaSyC0R1nyCU2OKR2eWGfsZ9vKrAB5lXu-jfA",
+            authDomain: "ai-smc-auto-trader.firebaseapp.com",
+            projectId: "ai-smc-auto-trader",
+            storageBucket: "ai-smc-auto-trader.firebasestorage.app",
+            messagingSenderId: "399840451622",
+            appId: "1:399840451622:web:07ee2fe087759aeb0e1ae7",
+            measurementId: "G-B1DYMS4HYZ"
+          }
+        };
+
+        // 3. CLIENT SITE 2 (Scarface Terminal)
+        const SITE_2_CONFIG = {
+          name: "Scarface Terminal",
+          config: {
+            apiKey: "AIzaSyBUEsTJzsHnZ_rMALWrVA5lQGzz2jGcq1M",
+            authDomain: "scarface-terminal-2nd.firebaseapp.com",
+            projectId: "scarface-terminal-2nd",
+            storageBucket: "scarface-terminal-2nd.firebasestorage.app",
+            messagingSenderId: "503693406368",
+            appId: "1:503693406368:web:8958d53e1be16c3e3499c5",
+            measurementId: "G-CRBG0S3CQ2"
+          }
+        };
+
+        // --- INITIALIZATION ---
+
+        const firebaseConfig = ADMIN_PANEL_CONFIG;
+        const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        // Using a static string for appId in HTML context if undefined
+        const appId = 'default-app-id'; 
+
+        // --- COMPONENTS ---
+
+        const LoginPage = () => {
+          const [email, setEmail] = useState('');
+          const [password, setPassword] = useState('');
+          const [isRegistering, setIsRegistering] = useState(false); // Toggle Login/Signup
+          const [error, setError] = useState('');
+          const [loading, setLoading] = useState(false);
+
+          const handleSubmit = async (e) => {
+            e.preventDefault();
+            setLoading(true);
+            setError('');
+            try {
+              if (isRegistering) {
+                // Create Admin Account
+                await createUserWithEmailAndPassword(auth, email, password);
+              } else {
+                // Login Admin
+                await signInWithEmailAndPassword(auth, email, password);
+              }
+            } catch (err) {
+              let msg = err.message;
+              if (err.code === 'auth/weak-password') msg = "Password should be at least 6 characters.";
+              if (err.code === 'auth/email-already-in-use') msg = "Email is already in use.";
+              if (err.code === 'auth/invalid-credential') msg = "Invalid email or password.";
+              setError(msg);
+            } finally {
+              setLoading(false);
+            }
+          };
+
+          return (
+            <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+              <div className="bg-slate-800 p-8 rounded-xl shadow-2xl w-full max-w-md border border-slate-700">
+                <div className="flex justify-center mb-6">
+                  <div className="bg-blue-600 p-3 rounded-full">
+                    <Lock className="text-white w-8 h-8" />
+                  </div>
+                </div>
+                <h2 className="text-2xl font-bold text-white text-center mb-2">
+                  {isRegistering ? 'Create Admin Account' : 'Admin Portal'}
+                </h2>
+                <p className="text-slate-400 text-center text-sm mb-6">
+                  {isRegistering ? 'Register to manage access' : 'Login to manage access'}
+                </p>
+                
+                {error && (
+                  <div className="bg-red-500/10 border border-red-500/50 text-red-400 p-3 rounded-lg mb-4 text-sm flex items-center gap-2">
+                    <XCircle size={16} />
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <label className="text-slate-400 text-sm mb-1 block">Email</label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 text-white p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      placeholder="admin@example.com"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 text-sm mb-1 block">Password</label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 text-white p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      placeholder="••••••••"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold p-3 rounded-lg transition duration-200 disabled:opacity-50 flex justify-center items-center gap-2"
+                  >
+                    {loading ? 'Processing...' : (isRegistering ? 'Create Account' : 'Login Dashboard')}
+                    {!loading && <ArrowRight size={16} />}
+                  </button>
+                </form>
+
+                <div className="mt-6 text-center pt-4 border-t border-slate-700">
+                  <button 
+                    onClick={() => {
+                      setIsRegistering(!isRegistering);
+                      setError('');
+                    }}
+                    className="text-sm text-slate-400 hover:text-white transition"
+                  >
+                    {isRegistering 
+                      ? "Already have an account? Login" 
+                      : "Need an account? Sign Up"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const UserList = ({ users, onDelete }) => {
+          if (users.length === 0) {
+            return (
+              <div className="text-center py-10 text-slate-500 bg-slate-800/50 rounded-lg border border-slate-700 border-dashed">
+                <Users className="mx-auto w-10 h-10 mb-2 opacity-50" />
+                <p>No customers found.</p>
+              </div>
+            );
+          }
+
+          return (
+            <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-900/50 text-slate-400 text-xs uppercase">
+                    <tr>
+                      <th className="p-4">Customer Email</th>
+                      <th className="p-4">Password</th>
+                      <th className="p-4">Access Given To</th>
+                      <th className="p-4">Date Added</th>
+                      <th className="p-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-700">
+                    {users.map((user) => (
+                      <tr key={user.id} className="text-slate-300 hover:bg-slate-700/30 transition">
+                        <td className="p-4 flex items-center gap-2">
+                          <Mail size={16} className="text-slate-500" />
+                          {user.email}
+                        </td>
+                        <td className="p-4 text-sm font-mono text-emerald-400">
+                          {user.initialPassword}
+                        </td>
+                        <td className="p-4">
+                          <span className={`px-2 py-1 rounded text-xs font-medium 
+                            ${user.siteAccess === 'both' ? 'bg-purple-500/20 text-purple-400' : 
+                              user.siteAccess === 'site1' ? 'bg-blue-500/20 text-blue-400' : 
+                              'bg-orange-500/20 text-orange-400'}`}>
+                            {user.siteAccess === 'both' ? 'All Sites' : 
+                             user.siteAccess === 'site1' ? 'AI SMC Auto' : 
+                             'Scarface Terminal'}
+                          </span>
+                        </td>
+                        <td className="p-4 text-slate-500 text-sm">
+                          {user.createdAt?.toDate().toLocaleDateString()}
+                        </td>
+                        <td className="p-4 text-right">
+                          <button 
+                            onClick={() => onDelete(user.id)}
+                            className="text-slate-500 hover:text-red-400 transition"
+                            title="Remove Record from List (Does not delete account)"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        };
+
+        const CreateUserForm = ({ onSuccess }) => {
+          const [email, setEmail] = useState('');
+          const [password, setPassword] = useState('');
+          const [siteAccess, setSiteAccess] = useState('both');
+          const [loading, setLoading] = useState(false);
+          const [message, setMessage] = useState(null);
+
+          const generatePassword = () => {
+            const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$";
+            let pass = "";
+            for (let i = 0; i < 10; i++) {
+              pass += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            setPassword(pass);
+          };
+
+          const createUserInProject = async (config, appName, userEmail, userPass) => {
+            let tempApp;
+            try {
+              tempApp = initializeApp(config, appName);
+              const tempAuth = getAuth(tempApp);
+              const userCredential = await createUserWithEmailAndPassword(tempAuth, userEmail, userPass);
+              await signOut(tempAuth);
+              return userCredential.user.uid;
+            } catch (error) {
+              throw error;
+            }
+          };
+
+          const handleCreate = async (e) => {
+            e.preventDefault();
+            setLoading(true);
+            setMessage(null);
+
+            try {
+              const timestamp = new Date().getTime();
+              let createdIn = [];
+
+              if (siteAccess === 'site1' || siteAccess === 'both') {
+                await createUserInProject(SITE_1_CONFIG.config, `App_Site1_${timestamp}`, email, password);
+                createdIn.push(SITE_1_CONFIG.name);
+              }
+
+              if (siteAccess === 'site2' || siteAccess === 'both') {
+                await createUserInProject(SITE_2_CONFIG.config, `App_Site2_${timestamp}`, email, password);
+                createdIn.push(SITE_2_CONFIG.name);
+              }
+
+              await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'customers'), {
+                email: email,
+                initialPassword: password,
+                siteAccess: siteAccess,
+                createdIn: createdIn,
+                createdAt: serverTimestamp(),
+                createdBy: auth.currentUser.uid
+              });
+
+              setMessage({ type: 'success', text: `User created successfully for: ${createdIn.join(' & ')}` });
+              setEmail('');
+              setPassword('');
+              if (onSuccess) onSuccess();
+
+            } catch (err) {
+              console.error(err);
+              let errorMsg = err.message;
+              if (err.code === 'auth/email-already-in-use') {
+                errorMsg = "This email is already registered on one of the sites.";
+              }
+              setMessage({ type: 'error', text: errorMsg });
+            } finally {
+              setLoading(false);
+            }
+          };
+
+          return (
+            <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 mb-8">
+              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <UserPlus size={20} className="text-blue-400" />
+                Generate New Access
+              </h3>
+
+              {message && (
+                <div className={`p-3 rounded-lg mb-4 text-sm flex items-center gap-2 ${message.type === 'success' ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
+                  {message.type === 'success' ? <CheckCircle size={16} /> : <XCircle size={16} />}
+                  {message.text}
+                </div>
+              )}
+
+              <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div className="md:col-span-4">
+                  <label className="block text-slate-400 text-xs uppercase mb-1">Customer Email</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 text-slate-500" size={16} />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="customer@email.com"
+                      className="w-full bg-slate-900 border border-slate-700 text-white pl-10 p-2.5 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="block text-slate-400 text-xs uppercase mb-1">Password</label>
+                  <div className="relative flex">
+                    <Key className="absolute left-3 top-3 text-slate-500" size={16} />
+                    <input
+                      type="text"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password"
+                      className="w-full bg-slate-900 border border-slate-700 text-white pl-10 p-2.5 rounded-l-lg focus:ring-1 focus:ring-blue-500 outline-none"
+                      required
+                    />
+                    <button 
+                      type="button"
+                      onClick={generatePassword}
+                      className="bg-slate-700 hover:bg-slate-600 text-white px-3 rounded-r-lg text-xs font-medium border-l border-slate-600 transition"
+                    >
+                      Gen
+                    </button>
+                  </div>
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="block text-slate-400 text-xs uppercase mb-1">Access Level</label>
+                  <div className="relative">
+                    <Globe className="absolute left-3 top-3 text-slate-500" size={16} />
+                    <select 
+                      value={siteAccess}
+                      onChange={(e) => setSiteAccess(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 text-white pl-10 p-2.5 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none appearance-none"
+                    >
+                      <option value="both">Both Websites</option>
+                      <option value="site1">AI SMC Auto Only</option>
+                      <option value="site2">Scarface Terminal Only</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="md:col-span-2 flex items-end">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium p-2.5 rounded-lg transition disabled:opacity-50 flex justify-center items-center gap-2"
+                  >
+                    {loading ? 'Saving...' : 'Create'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          );
+        };
+
+        const App = () => {
+          const [user, setUser] = useState(null);
+          const [authLoading, setAuthLoading] = useState(true);
+          const [customerList, setCustomerList] = useState([]);
+
+          useEffect(() => {
+            const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+              setUser(currentUser);
+              setAuthLoading(false);
+            });
+            return () => unsubscribe();
+          }, []);
+
+          useEffect(() => {
+            if (!user) {
+              setCustomerList([]);
+              return;
+            }
+
+            const q = query(
+              collection(db, 'artifacts', appId, 'public', 'data', 'customers'),
+              orderBy('createdAt', 'desc')
+            );
+
+            const unsubscribe = onSnapshot(q, 
+              (snapshot) => {
+                const users = snapshot.docs.map(doc => ({
+                  id: doc.id,
+                  ...doc.data()
+                }));
+                setCustomerList(users);
+              },
+              (error) => {
+                console.error("Error fetching customers:", error);
+              }
+            );
+
+            return () => unsubscribe();
+          }, [user]);
+
+          const handleLogout = () => {
+            signOut(auth);
+          };
+
+          const handleDeleteRecord = async (docId) => {
+            if(window.confirm("CAUTION: This only deletes the RECORD from this list. It does NOT delete the user account from the websites. You must delete the user manually in the Firebase Console if you want to revoke access.")) {
+               try {
+                 await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'customers', docId));
+               } catch (error) {
+                 console.error("Error deleting:", error);
+               }
+            }
+          };
+
+          if (authLoading) {
+            return (
+              <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white">
+                Loading...
+              </div>
+            );
+          }
+
+          if (!user) {
+            return <LoginPage />;
+          }
+
+          return (
+            <div className="min-h-screen bg-slate-900 text-slate-200 font-sans">
+              <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-10">
+                <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-blue-600 p-2 rounded-lg">
+                      <Lock size={20} className="text-white" />
+                    </div>
+                    <div>
+                      <h1 className="text-xl font-bold text-white leading-tight">Admin Portal</h1>
+                      <p className="text-xs text-slate-400">Managing: AI SMC & Scarface</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-slate-400 hidden sm:block">Admin: {user.email}</span>
+                    <button
+                      onClick={handleLogout}
+                      className="flex items-center gap-2 bg-slate-700 hover:bg-red-500/20 hover:text-red-400 px-3 py-1.5 rounded-lg text-sm transition"
+                    >
+                      <LogOut size={16} />
+                      Logout
+                    </button>
+                  </div>
+                </div>
+              </header>
+
+              <main className="max-w-6xl mx-auto px-4 py-8">
+                <CreateUserForm />
+                
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="text-xl font-bold text-white">Active Customers</h3>
+                  <span className="bg-slate-800 px-3 py-1 rounded-full text-xs font-mono text-slate-400 border border-slate-700">
+                    Total: {customerList.length}
+                  </span>
+                </div>
+
+                <UserList users={customerList} onDelete={handleDeleteRecord} />
+              </main>
+            </div>
+          );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
